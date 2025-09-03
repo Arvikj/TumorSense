@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TumorSense - AI Brain Tumor Detection</title>
+    <link rel="stylesheet" href="../static/main.css"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="icon" href="../static/logo-color.svg" type="image/svg+xml">
+  </head>
+  <body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="#">
+          <img src="../static/logo-black.svg" width="35" height="35" class="me-2" alt="TumorSense Logo">
+          <span class="brand-text">TumorSense</span>
+        </a>
+        <div class="navbar-nav ms-auto">
+          <span class="nav-text">AI-Powered Medical Imaging</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-container">
+      <div class="upload-section">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-messages">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                  <i class="fas fa-exclamation-triangle me-2"></i>
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        
+        <div class="hero-content">
+          <div class="icon-container">
+            <i class="fas fa-brain brain-icon"></i>
+          </div>
+          <h1 class="main-title">Brain Tumor Detection & Analysis</h1>
+          <p class="subtitle">Upload your MRI scan for AI-powered tumor detection and segmentation</p>
+        </div>
+
+        <div class="upload-container">
+          <form id="uploadForm" action="/" method="post" enctype="multipart/form-data">
+            <!-- File Upload Area -->
+            <div class="file-upload-wrapper">
+              <div class="file-upload-area" id="fileUploadArea">
+                <div class="upload-icon">
+                  <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <div class="upload-text">
+                  <h5>Drag & drop your MRI scan here</h5>
+                  <p>or <span class="browse-text">browse files</span></p>
+                  <small>Supports: PNG, JPG, JPEG • Max size: 10MB</small>
+                </div>
+                <input type="file" name="bt_image" id="fileInput" accept=".png,.jpg,.jpeg" hidden>
+              </div>
+              
+              <!-- File Preview -->
+              <div class="file-preview" id="filePreview" style="display: none;">
+                <div class="preview-container">
+                  <img id="previewImage" src="" alt="Preview">
+                  <div class="file-info">
+                    <h6 id="fileName"></h6>
+                    <p id="fileSize"></p>
+                    <button type="button" class="btn-remove" id="removeFile">
+                      <i class="fas fa-times"></i> Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="submit-section">
+              <button type="submit" class="btn-analyze" id="analyzeBtn" disabled>
+                <i class="fas fa-microscope"></i>
+                <span>Analyze Image</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Loading State -->
+          <div class="loading-container" id="loadingContainer" style="display: none;">
+            <div class="loading-animation">
+              <div class="pulse-ring"></div>
+              <div class="pulse-ring pulse-ring-delay-1"></div>
+              <div class="pulse-ring pulse-ring-delay-2"></div>
+              <i class="fas fa-brain brain-pulse"></i>
+            </div>
+            <h4>Analyzing your scan...</h4>
+            <p>Our AI is processing your image for tumor detection</p>
+            <div class="progress-bar">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <p class="progress-text" id="progressText">Initializing...</p>
+          </div>
+        </div>
+
+        <!-- Info Cards -->
+        <div class="info-cards">
+          <div class="info-card">
+            <i class="fas fa-eye"></i>
+            <h6>Detection</h6>
+            <p>Identifies tumor presence</p>
+          </div>
+          <div class="info-card">
+            <i class="fas fa-cut"></i>
+            <h6>Segmentation</h6>
+            <p>Precise tumor boundaries</p>
+          </div>
+          <div class="info-card">
+            <i class="fas fa-chart-line"></i>
+            <h6>Analysis</h6>
+            <p>Size and type classification</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // File upload functionality
+      const fileUploadArea = document.getElementById('fileUploadArea');
+      const fileInput = document.getElementById('fileInput');
+      const filePreview = document.getElementById('filePreview');
+      const previewImage = document.getElementById('previewImage');
+      const fileName = document.getElementById('fileName');
+      const fileSize = document.getElementById('fileSize');
+      const analyzeBtn = document.getElementById('analyzeBtn');
+      const removeFile = document.getElementById('removeFile');
+      const uploadForm = document.getElementById('uploadForm');
+      const loadingContainer = document.getElementById('loadingContainer');
+      const progressFill = document.getElementById('progressFill');
+      const progressText = document.getElementById('progressText');
+
+      // Drag and drop functionality
+      fileUploadArea.addEventListener('click', () => fileInput.click());
+      
+      fileUploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        fileUploadArea.classList.add('dragover');
+      });
+      
+      fileUploadArea.addEventListener('dragleave', () => {
+        fileUploadArea.classList.remove('dragover');
+      });
+      
+      fileUploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        fileUploadArea.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          handleFile(files[0]);
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      function handleFile(file) {
+        // Validate file type
+        const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+        if (!validTypes.includes(file.type)) {
+          alert('Please select a valid image file (PNG, JPG, JPEG)');
+          return;
+        }
+
+        // Validate file size (10MB max)
+        if (file.size > 10 * 1024 * 1024) {
+          alert('File size must be less than 10MB');
+          return;
+        }
+
+        // Show preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          previewImage.src = e.target.result;
+          fileName.textContent = file.name;
+          fileSize.textContent = formatFileSize(file.size);
+          
+          fileUploadArea.style.display = 'none';
+          filePreview.style.display = 'block';
+          analyzeBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      removeFile.addEventListener('click', () => {
+        fileInput.value = '';
+        fileUploadArea.style.display = 'flex';
+        filePreview.style.display = 'none';
+        analyzeBtn.disabled = true;
+      });
+
+      function formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+      }
+
+      // Form submission with loading animation
+      uploadForm.addEventListener('submit', (e) => {
+        e.preventDefault(); // Prevent default form submission temporarily
+        
+        if (!fileInput.files.length) {
+          return;
+        }
+        
+        // Show loading animation immediately
+        document.querySelector('.upload-container').style.display = 'none';
+        document.querySelector('.info-cards').style.display = 'none';
+        loadingContainer.style.display = 'block';
+        
+        // Start progress animation
+        let progress = 0;
+        const progressSteps = [
+          { progress: 15, text: 'Uploading image...', duration: 500 },
+          { progress: 30, text: 'Preprocessing scan...', duration: 1000 },
+          { progress: 50, text: 'Running AI detection...', duration: 1500 },
+          { progress: 70, text: 'Analyzing tumor patterns...', duration: 1000 },
+          { progress: 85, text: 'Performing segmentation...', duration: 800 },
+          { progress: 95, text: 'Generating results...', duration: 600 },
+          { progress: 100, text: 'Analysis complete!', duration: 300 }
+        ];
+        
+        let currentStep = 0;
+        
+        function updateProgress() {
+          if (currentStep < progressSteps.length) {
+            const step = progressSteps[currentStep];
+            
+            // Animate progress bar
+            progressFill.style.transition = `width ${step.duration}ms ease-out`;
+            progressFill.style.width = step.progress + '%';
+            progressText.textContent = step.text;
+            
+            // Add some visual feedback
+            if (step.progress >= 50) {
+              document.querySelector('.brain-pulse').style.color = 'var(--primary-light)';
+            }
+            if (step.progress >= 85) {
+              document.querySelector('.brain-pulse').style.transform = 'scale(1.1)';
+            }
+            
+            currentStep++;
+            
+            if (currentStep < progressSteps.length) {
+              setTimeout(updateProgress, step.duration);
+            }
+          }
+        }
+        
+        // Start progress animation
+        setTimeout(updateProgress, 200);
+        
+        // Add pulsing effect to the brain icon
+        document.querySelector('.brain-pulse').style.animation = 'pulse 1s ease-in-out infinite';
+        
+        // Submit the form after a short delay to show the loading animation
+        setTimeout(() => {
+          // Create a new form data and submit via fetch or allow normal submission
+          uploadForm.submit();
+        }, 1000);
+      });
+
+      // Entrance animations
+      window.addEventListener('load', () => {
+        document.querySelector('.hero-content').style.animation = 'fadeInUp 0.8s ease-out';
+        document.querySelector('.upload-container').style.animation = 'fadeInUp 0.8s ease-out 0.2s both';
+        document.querySelector('.info-cards').style.animation = 'fadeInUp 0.8s ease-out 0.4s both';
+      });
+    </script>
+  </body>
+</html>

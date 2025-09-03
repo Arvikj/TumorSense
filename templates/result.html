@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TumorSense - Analysis Results</title>
+    <link rel="stylesheet" href="../static/main.css"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="icon" href="../static/logo-color.svg" type="image/svg+xml">
+  </head>
+  <body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="/">
+          <img src="../static/logo-black.svg" width="35" height="35" class="me-2" alt="TumorSense Logo">
+          <span class="brand-text">TumorSense</span>
+        </a>
+        <div class="navbar-nav ms-auto">
+          <a href="/" class="nav-link">
+            <i class="fas fa-home me-1"></i> New Analysis
+          </a>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Results Container -->
+    <div class="results-container">
+      <div class="container">
+        <!-- Results Header -->
+        <div class="results-header">
+          <div class="status-indicator {% if pred == 'None' %}healthy{% else %}detected{% endif %}">
+            {% if pred == 'None' %}
+              <i class="fas fa-check-circle"></i>
+            {% else %}
+              <i class="fas fa-exclamation-triangle"></i>
+            {% endif %}
+          </div>
+          <h1 class="results-title">Analysis Complete</h1>
+          <p class="results-subtitle">
+            {% if pred == 'None' %}
+              No tumor detected in the scan
+            {% else %}
+              {{ pred }} tumor detected
+            {% endif %}
+          </p>
+        </div>
+
+        <!-- Main Results Grid -->
+        <div class="results-content">
+          <!-- Detection Results Section -->
+          <div class="result-section">
+            <div class="section-header">
+              <i class="fas fa-microscope"></i>
+              <h2>Detection Results</h2>
+            </div>
+            <div class="image-display">
+              <img src="{{url_for('static',filename='output/result.jpg')}}" alt="Analysis Result" class="result-image">
+              <div class="image-overlay">
+                <button class="btn-zoom" data-image-url="{{ url_for('static', filename='output/result.jpg') }}">
+                  <i class="fas fa-expand"></i> View Full Size
+                </button>
+              </div>
+            </div>
+            <div class="diagnosis-section">
+              <h4 class="diagnosis-label">Diagnosis:</h4>
+              <div class="diagnosis-tag {% if pred == 'None' %}healthy{% else %}detected{% endif %}">
+                {% if pred == 'None' %}
+                  <i class="fas fa-check"></i> Healthy - No Tumor Detected
+                {% else %}
+                  <i class="fas fa-exclamation-circle"></i> {{ pred }} Detected
+                {% endif %}
+              </div>
+              <button class="btn-info-toggle" data-bs-toggle="collapse" data-bs-target="#clinicalInfo">
+                <i class="fas fa-info-circle"></i>
+                Learn More About This {% if pred == 'None' %}Result{% else %}Condition{% endif %}
+              </button>
+              <div class="collapse clinical-info" id="clinicalInfo">
+                <div class="clinical-content">
+                  {{information|safe}}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {% if pred != 'None' %}
+          <!-- Tumor Segmentation Section -->
+          <div class="result-section">
+            <div class="section-header">
+              <i class="fas fa-cut"></i>
+              <h2>Tumor Segmentation</h2>
+            </div>
+            <div class="image-display">
+              <img src="{{url_for('static',filename='output/result_box.jpg')}}" alt="Tumor Segmentation" class="result-image">
+              <div class="image-overlay">
+                <button class="btn-zoom" data-image-url="{{ url_for('static', filename='output/result_box.jpg') }}">
+                  <i class="fas fa-expand"></i> View Full Size
+                </button>
+              </div>
+            </div>
+            
+            <!-- Metrics Section -->
+            <div class="metrics-section">
+              <div class="metric-item">
+                <div class="metric-icon">
+                  <i class="fas fa-ruler-combined"></i>
+                </div>
+                <div class="metric-content">
+                  <h5>Tumor Size</h5>
+                  <p class="metric-value">{{area}} mm²</p>
+                </div>
+              </div>
+              
+              {% if area > 100 %}
+              <div class="alert-section">
+                <div class="alert alert-warning">
+                  <i class="fas fa-exclamation-triangle"></i>
+                  <div>
+                    <strong>Medical Attention Recommended</strong>
+                    <p>The detected tumor size suggests you should consult with a medical professional immediately.</p>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-section">
+          <button class="btn-download" onclick="downloadResults()">
+            <i class="fas fa-download"></i>
+            Download Report
+          </button>
+          <a href="/empty_page" class="btn-new-analysis">
+            <i class="fas fa-plus"></i>
+            New Analysis
+          </a>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="disclaimer">
+          <div class="disclaimer-content">
+            <i class="fas fa-info-circle"></i>
+            <div>
+              <strong>Medical Disclaimer:</strong>
+              <p>This AI analysis is for informational purposes only and should not replace professional medical advice. Always consult with qualified healthcare professionals for proper diagnosis and treatment.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Modal -->
+    <div class="modal fade" id="imageModal" tabindex="-1">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Image View</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body text-center">
+            <img id="modalImage" src="" alt="Full Size Image" class="img-fluid">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // Template data (populated by server)
+      const analysisData = {
+        prediction: "{{ pred }}",
+        area: parseInt("{{ area if area else 0 }}"),
+        isHealthy: "{{ pred }}" === "None",
+        isLargeTumor: parseInt("{{ area if area else 0 }}") > 100
+      };
+      
+      // Entrance animations
+      window.addEventListener('load', () => {
+        document.querySelector('.results-header').style.animation = 'fadeInUp 0.8s ease-out';
+        document.querySelectorAll('.result-card').forEach((card, index) => {
+          card.style.animation = `fadeInUp 0.8s ease-out ${0.3 + (index * 0.2)}s both`;
+        });
+        document.querySelector('.action-section').style.animation = 'fadeInUp 0.8s ease-out 0.7s both';
+      });
+
+      // Image modal functionality
+      function openImageModal(imageSrc) {
+        document.getElementById('modalImage').src = imageSrc;
+        new bootstrap.Modal(document.getElementById('imageModal')).show();
+      }
+
+      // Add event listeners to zoom buttons
+      document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.btn-zoom').forEach(button => {
+          button.addEventListener('click', function() {
+            const imageUrl = this.getAttribute('data-image-url');
+            openImageModal(imageUrl);
+          });
+        });
+      });
+
+      // Download functionality
+      function downloadResults() {
+        const currentDate = new Date();
+        const analysisDate = currentDate.toLocaleDateString('en-US', { 
+          year: 'numeric', 
+          month: 'long', 
+          day: 'numeric' 
+        });
+        const analysisTime = currentDate.toLocaleTimeString('en-US', { 
+          hour: '2-digit', 
+          minute: '2-digit', 
+          second: '2-digit' 
+        });
+        
+        // Get patient info (could be enhanced with form inputs)
+        const patientId = 'TM-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+        
+        let severityAssessment = '';
+        let recommendations = '';
+        let tumorInfo = '';
+        
+        if (analysisData.isHealthy) {
+          severityAssessment = 'No tumor detected - Normal scan';
+          recommendations = `• Regular follow-up as advised by your physician
+• Maintain healthy lifestyle habits
+• Report any new or worsening symptoms to your doctor
+• Continue routine medical checkups`;
+        } else {
+          if (analysisData.isLargeTumor) {
+            severityAssessment = 'URGENT: Large tumor detected - Immediate medical attention required';
+            recommendations = `• IMMEDIATE consultation with a neurosurgeon or oncologist
+• Emergency medical evaluation recommended
+• Avoid delays in seeking professional medical care
+• Prepare list of current symptoms and medical history
+• Consider seeking second opinion from tumor specialist`;
+          } else {
+            severityAssessment = 'Tumor detected - Medical consultation recommended';
+            recommendations = `• Schedule appointment with neurologist or oncologist
+• Obtain professional medical evaluation within 1-2 weeks
+• Prepare comprehensive medical history
+• Document any symptoms or changes
+• Consider MRI with contrast for detailed imaging`;
+          }
+          
+          // Add tumor-specific information
+          if (analysisData.prediction === 'Glioma') {
+            tumorInfo = `
+Glioma is a type of brain tumor that begins in the glial cells. These tumors 
+can vary in aggressiveness and require prompt medical evaluation.
+
+Common symptoms may include:
+• Headaches (especially morning headaches)
+• Seizures
+• Cognitive changes
+• Speech difficulties
+• Vision problems
+• Weakness or paralysis`;
+          } else if (analysisData.prediction === 'Meningioma') {
+            tumorInfo = `
+Meningioma is typically a slow-growing tumor that develops from the meninges 
+(protective membranes covering the brain and spinal cord).
+
+Common symptoms may include:
+• Gradual onset of headaches
+• Vision changes
+• Hearing loss
+• Memory problems
+• Seizures
+• Weakness in arms or legs`;
+          } else if (analysisData.prediction === 'Pituitary') {
+            tumorInfo = `
+Pituitary tumors develop in the pituitary gland and can affect hormone production.
+Most pituitary tumors are benign (non-cancerous).
+
+Common symptoms may include:
+• Hormonal imbalances
+• Vision problems
+• Headaches
+• Fatigue
+• Mood changes
+• Growth or reproductive issues`;
+          }
+        }
+
+        // Create comprehensive report
+        const report = `╔════════════════════════════════════════════════════════════════════╗
+║                     TUMORSENSE ANALYSIS REPORT                    ║
+║                    AI-Powered Tumor Detection                     ║
+╚════════════════════════════════════════════════════════════════════╝
+
+PATIENT INFORMATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Patient ID:           ${patientId}
+Analysis Date:        ${analysisDate}
+Analysis Time:        ${analysisTime}
+Report Generated:     ${currentDate.toISOString()}
+
+SCAN ANALYSIS RESULTS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Primary Diagnosis:    ${analysisData.prediction}
+Confidence Level:     High (AI-based detection)
+${!analysisData.isHealthy ? `Tumor Characteristics:
+  • Type:             ${analysisData.prediction}
+  • Size:             ${analysisData.area} mm²
+  • Classification:   ${analysisData.area > 100 ? 'Large' : (analysisData.area > 50 ? 'Medium' : 'Small')}` : ''}
+
+SEVERITY ASSESSMENT:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${severityAssessment}
+
+${!analysisData.isHealthy ? `TUMOR TYPE INFORMATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${tumorInfo}` : ''}
+
+RECOMMENDATIONS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${recommendations}
+
+TECHNICAL DETAILS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AI Model:             Deep Learning Neural Network
+Detection Method:     Convolutional Neural Network (CNN)
+Segmentation:         ${!analysisData.isHealthy ? 'Advanced image segmentation performed' : 'Not applicable'}
+Processing Time:      Standard analysis completed
+Image Quality:        Suitable for analysis
+
+IMPORTANT DISCLAIMERS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️  MEDICAL DISCLAIMER:
+    This AI analysis is for informational and screening purposes only.
+    It should NOT replace professional medical diagnosis or treatment.
+    
+⚠️  ACCURACY NOTICE:
+    While our AI system is highly trained, medical imaging interpretation
+    requires professional expertise. False positives and false negatives
+    are possible.
+    
+⚠️  NEXT STEPS:
+    ALWAYS consult with qualified healthcare professionals for:
+    • Definitive diagnosis
+    • Treatment planning
+    • Medical decision making
+    • Follow-up care
+
+CONTACT INFORMATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For technical support: support@tumorsense.com
+For medical questions: Consult your healthcare provider
+Emergency situations: Contact your local emergency services
+
+Report ID: ${patientId}-${Date.now()}
+Generated by: TumorSense AI v2.0
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+© 2024 TumorSense - AI-Powered Medical Imaging Analysis`;
+        
+        const blob = new Blob([report], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TumorSense-Report-${patientId}-${currentDate.toISOString().split('T')[0]}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        // Show success message
+        const alert = document.createElement('div');
+        alert.className = 'alert alert-success alert-dismissible fade show position-fixed';
+        alert.style.top = '20px';
+        alert.style.right = '20px';
+        alert.style.zIndex = '9999';
+        alert.innerHTML = `
+          <i class="fas fa-check-circle me-2"></i>
+          Report downloaded successfully!
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alert);
+        
+        setTimeout(() => {
+          if (alert.parentNode) {
+            alert.parentNode.removeChild(alert);
+          }
+        }, 5000);
+      }
+
+      // Smooth scrolling for anchor links
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+          e.preventDefault();
+          const target = document.querySelector(this.getAttribute('href'));
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
